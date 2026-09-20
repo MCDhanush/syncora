@@ -15,7 +15,13 @@ const optimizedRoomOptions: RoomOptions = {
   publishDefaults: {
     simulcast: true,
     videoCodec: 'vp8',
-    screenShareEncoding: ScreenSharePresets.h720fps30.encoding,
+    backupCodec: false,
+    degradationPreference: 'maintain-framerate',
+    screenShareEncoding: {
+      maxBitrate: 1_500_000,
+      maxFramerate: 30,
+      priority: 'high',
+    },
   },
 }
 
@@ -184,7 +190,8 @@ function MediaAudio({ sharedVolume }: { sharedVolume: number }) {
 
 function ScreenStage({ quality, fillScreen }: { quality: VideoQuality; fillScreen: boolean }) {
   const tracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: true })
-  useEffect(() => { for (const track of tracks) if (track.publication instanceof RemoteTrackPublication) track.publication.setVideoQuality(quality) }, [quality, tracks])
+  const publication = tracks[0]?.publication
+  useEffect(() => { if (publication instanceof RemoteTrackPublication) publication.setVideoQuality(quality) }, [quality, publication])
   if (!tracks.length) return <div className="waiting"><div className="screen-icon"><MonitorUp /></div><h2>Nothing is being shared</h2><p>Use <b>Share screen</b> below to start the watch party.</p><small>For the best audio, share a browser tab and enable “Share tab audio”.</small></div>
   if (tracks[0].participant.isLocal) return <div className="waiting presenter-placeholder"><div className="screen-icon"><MonitorUp /></div><h2>You’re sharing your screen</h2><p>Your local preview is hidden to prevent the mirror effect.</p><small>Viewers can still see the shared content.</small></div>
   return <div className={`shared-screen ${fillScreen ? 'fill-mode' : ''}`}><VideoTrack trackRef={tracks[0]} /><div className="presenting">{tracks[0].participant.name} is presenting</div></div>
