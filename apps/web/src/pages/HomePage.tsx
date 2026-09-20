@@ -15,7 +15,7 @@ export function HomePage() {
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to continue') } finally { setBusy(false) }
   }
   return <main className="landing">
-    <nav className="nav"><a href="/" className="brand"><span className="brand-mark">S</span> Syncora</a><span className="status-dot">Free & self-hosted</span></nav>
+    <nav className="nav"><a href="/" className="brand"><span className="brand-mark">S</span> Syncora</a><span className="status-dot">Watch together, anywhere</span></nav>
     <section className="hero-section">
       <div className="eyebrow">YOUR ROOM. YOUR PEOPLE.</div>
       <h1>Watch anything.<br /><span>Together.</span></h1>
