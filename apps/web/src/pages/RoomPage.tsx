@@ -34,7 +34,7 @@ function Room({ session }: { session: Session }) {
   const [locked, setLocked] = useState(session.room.locked)
   const [draft, setDraft] = useState('')
   const [volume, setVolume] = useState(1)
-  const [quality, setQuality] = useState(VideoQuality.HIGH)
+  const [quality, setQuality] = useState(VideoQuality.MEDIUM)
   const [fullscreen, setFullscreen] = useState(false)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [mobileMenu, setMobileMenu] = useState(false)
@@ -107,7 +107,7 @@ function Room({ session }: { session: Session }) {
           <button onClick={toggleShare} disabled={!canShareScreen} title={canShareScreen ? 'Share a browser tab, window, or screen' : 'Presenting requires a desktop browser'}><MonitorUp />{sharing ? 'Stop sharing' : canShareScreen ? 'Share screen' : 'View only'}</button>
           {!canShareScreen && <span className="mobile-view-note">Present from desktop</span>}
           <label className="volume-control" title="Shared video volume"><Volume2 /><input aria-label="Shared video volume" type="range" min="0" max="1" step="0.05" value={volume} onChange={event => setVolume(Number(event.target.value))} /></label>
-          <select aria-label="Video quality" value={quality} onChange={event => setQuality(Number(event.target.value) as VideoQuality)}><option value={VideoQuality.HIGH}>1080p</option><option value={VideoQuality.MEDIUM}>720p</option><option value={VideoQuality.LOW}>Low data</option></select>
+          <select aria-label="Video quality" value={quality} onChange={event => setQuality(Number(event.target.value) as VideoQuality)}><option value={VideoQuality.MEDIUM}>720p</option><option value={VideoQuality.LOW}>Low data</option></select>
           <button onClick={toggleFullscreen}>{fullscreen ? <Shrink /> : <Expand />}{fullscreen ? 'Exit' : 'Theater'}</button>
           {session.participant.role === 'host' && <><button onClick={toggleLock}>{locked ? <Unlock /> : <Lock />}{locked ? 'Unlock' : 'Lock'}</button><button className="danger" onClick={endRoom}><DoorOpen />End</button></>}
         </div>
