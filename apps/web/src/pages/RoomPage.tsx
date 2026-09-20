@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, useParticipants, useTracks, VideoTrack } from '@livekit/components-react'
 import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client'
-import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
+import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, MoreVertical, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, getSession } from '../lib/api'
 import type { Session } from '../lib/types'
@@ -36,6 +36,8 @@ function Room({ session }: { session: Session }) {
   const [volume, setVolume] = useState(1)
   const [quality, setQuality] = useState(VideoQuality.HIGH)
   const [fullscreen, setFullscreen] = useState(false)
+  const [controlsVisible, setControlsVisible] = useState(true)
+  const [mobileMenu, setMobileMenu] = useState(false)
   const [sharing, setSharing] = useState(false)
   const canShareScreen = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
   const { localParticipant } = useLocalParticipant()
@@ -65,6 +67,12 @@ function Room({ session }: { session: Session }) {
     document.addEventListener('fullscreenchange', listener); return () => document.removeEventListener('fullscreenchange', listener)
   }, [])
 
+  useEffect(() => {
+    if (!fullscreen || !controlsVisible || mobileMenu) return
+    const timer = window.setTimeout(() => setControlsVisible(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [controlsVisible, fullscreen, mobileMenu])
+
   async function submit(event: FormEvent) { event.preventDefault(); if (send(draft)) setDraft('') }
   async function toggleLock() { try { const result = await api.lock(session, !locked); setLocked(result.locked) } catch (error) { alert(error instanceof Error ? error.message : 'Failed') } }
   async function toggleShare() {
@@ -90,8 +98,10 @@ function Room({ session }: { session: Session }) {
       <div className="header-actions"><span className="live"><i /> LIVE</span><button className="icon-text" onClick={() => navigator.clipboard.writeText(inviteUrl)}><Copy size={16} /> Invite</button><button className="mobile-panel" onClick={() => setMobileOpen(true)}><MessageSquare size={19} /></button></div>
     </header>
     <div className="room-grid">
-      <section className="stage">
+      <section className={`stage ${controlsVisible ? 'controls-visible' : ''}`} onPointerDown={() => { if (fullscreen) { setControlsVisible(value => !value); setMobileMenu(false) } }}>
         <ScreenStage quality={quality} />
+        <button className="fullscreen-more" aria-label="Show fullscreen controls" onPointerDown={event => event.stopPropagation()} onClick={() => { setControlsVisible(true); setMobileMenu(value => !value) }}><MoreVertical /></button>
+        {mobileMenu && <div className="fullscreen-menu" onPointerDown={event => event.stopPropagation()}><span>View only</span><TrackToggle source={Track.Source.Microphone}>Microphone</TrackToggle><button onClick={toggleFullscreen}><Shrink />Exit fullscreen</button></div>}
         <div className="controls">
           <TrackToggle source={Track.Source.Microphone}>Mic</TrackToggle>
           <button onClick={toggleShare} disabled={!canShareScreen} title={canShareScreen ? 'Share a browser tab, window, or screen' : 'Presenting requires a desktop browser'}><MonitorUp />{sharing ? 'Stop sharing' : canShareScreen ? 'Share screen' : 'View only'}</button>
