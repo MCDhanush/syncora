@@ -9,4 +9,7 @@ coverage/
 *.out
 *.err
 *.exe
+local.properties
+.gradle/
+**/build/
 .DS_Store

@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Artwork stays inside Android's adaptive-icon safe zone. -->
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#080808"
+        android:strokeWidth="6" android:pathData="M52,45a12,12 0,1 1,-24 0a12,12 0,1 1,24 0"/>
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#080808"
+        android:strokeWidth="6" android:pathData="M80,63a12,12 0,1 1,-24 0a12,12 0,1 1,24 0"/>
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#080808"
+        android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M46,51L61,58"/>
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#080808"
+        android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M67,37C61,33 53,33 47,36M40,72C46,76 54,76 61,73"/>
+</vector>
