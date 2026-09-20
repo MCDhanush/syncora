@@ -7,7 +7,7 @@ A responsive black-and-white watch room for private screen sharing, voice, and M
 - Vite, React, TypeScript, and LiveKit React components
 - Go and Gin API
 - MongoDB Atlas for room data
-- Upstash Redis for rate limits and temporary presence
+- MongoDB collections for room data, rate limits, and temporary presence
 - HiveMQ Cloud over MQTT/WSS for chat and room events
 - LiveKit/WebRTC for screen sharing and voice
 
@@ -18,7 +18,6 @@ Docker is not used by this project.
 - Node.js 22+
 - Go 1.23+
 - MongoDB Atlas connection string
-- Upstash Redis TCP/TLS connection string
 - HiveMQ Cloud cluster and restricted client credentials
 - A reachable LiveKit server and API credentials
 
@@ -41,8 +40,6 @@ Generate application secrets rather than reusing service passwords. Both values 
 JWT_SECRET=at-least-32-random-characters
 INVITE_PEPPER=at-least-16-random-characters
 ```
-
-Upstash must provide a Redis TCP endpoint compatible with `go-redis`, normally beginning with `rediss://`. A REST-only URL will not work.
 
 The HiveMQ credential returned to browsers must be a restricted MQTT client credential, never an administrator credential. Configure broker permissions before public deployment. Strict dynamic per-room isolation requires HiveMQ authorization rules or an authenticated MQTT gateway.
 

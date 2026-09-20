@@ -11,7 +11,7 @@ import (
 )
 
 type Config struct {
-	Port, Environment, WebURL, MongoURI, MongoDatabase, RedisURL string
+	Port, Environment, WebURL, MongoURI, MongoDatabase string
 	JWTSecret, InvitePepper string
 	LiveKitURL, LiveKitAPIKey, LiveKitAPISecret string
 	MQTTWebSocketURL, MQTTUsername, MQTTPassword string
@@ -26,7 +26,7 @@ func Load() (Config, error) {
 	max, err := strconv.Atoi(value("MAX_PARTICIPANTS", "25")); if err != nil { return Config{}, fmt.Errorf("MAX_PARTICIPANTS: %w", err) }
 	c := Config{
 		Port: value("API_PORT", "8080"), Environment: value("APP_ENV", "development"), WebURL: value("WEB_URL", "http://localhost:5173"),
-		MongoURI: value("MONGODB_URI", "mongodb://localhost:27017"), MongoDatabase: value("MONGODB_DATABASE", "funwithvid"), RedisURL: value("REDIS_URL", "redis://localhost:6379"),
+		MongoURI: value("MONGODB_URI", "mongodb://localhost:27017"), MongoDatabase: value("MONGODB_DATABASE", "funwithvid"),
 		JWTSecret: os.Getenv("JWT_SECRET"), InvitePepper: os.Getenv("INVITE_PEPPER"),
 		LiveKitURL: value("LIVEKIT_URL", "ws://localhost:7880"), LiveKitAPIKey: os.Getenv("LIVEKIT_API_KEY"), LiveKitAPISecret: os.Getenv("LIVEKIT_API_SECRET"),
 		MQTTWebSocketURL: value("MQTT_WEBSOCKET_URL", "ws://localhost:8000/mqtt"), MQTTUsername: os.Getenv("MQTT_USERNAME"), MQTTPassword: os.Getenv("MQTT_PASSWORD"),
