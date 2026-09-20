@@ -55,11 +55,10 @@ function Room({ session }: { session: Session }) {
   }, [navigate, session.room.id])
 
   useEffect(() => {
-    let transientFailures = 0
-    const beat = () => api.heartbeat(session).then(() => { transientFailures = 0 }).catch(error => {
+    const beat = () => api.heartbeat(session).catch(error => {
       if (error instanceof ApiError && [401, 403, 404, 410].includes(error.status)) { leave(error.message); return }
-      transientFailures += 1
-      if (transientFailures >= 4) leave('Connection to the room was lost. Please join again.')
+      // Render deployments and mobile network changes are temporary. LiveKit and
+      // MQTT reconnect independently, so do not eject the participant here.
     })
     beat(); const id = setInterval(beat, 15000); return () => clearInterval(id)
   }, [leave, session])
