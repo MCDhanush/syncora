@@ -5,6 +5,7 @@ import "time"
 type Room struct {
 	ID          string     `bson:"_id" json:"id"`
 	Name        string     `bson:"name" json:"name"`
+	ActiveName  string     `bson:"activeName,omitempty" json:"-"`
 	InviteHash  string     `bson:"inviteHash" json:"-"`
 	HostID      string     `bson:"hostId" json:"hostId"`
 	Locked      bool       `bson:"locked" json:"locked"`

@@ -40,6 +40,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	db := m.Database(cfg.MongoDatabase)
 	a := &App{cfg: cfg, mongo: m, rooms: db.Collection("rooms"), presence: db.Collection("presence"), rateLimits: db.Collection("rate_limits")}
 	_, _ = a.rooms.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0)})
+	_, _ = a.rooms.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "activeName", Value: 1}}, Options: options.Index().SetUnique(true).SetSparse(true)})
 	_, _ = a.presence.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0)})
 	_, _ = a.presence.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "lastSeenAt", Value: 1}}})
 	_, _ = a.rateLimits.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0)})
@@ -107,8 +108,12 @@ func (a *App) createRoom(c *gin.Context) {
 		return
 	}
 	now := time.Now().UTC()
-	room := model.Room{ID: shortID(), Name: in.Name, InviteHash: security.HashInvite(invite, a.cfg.InvitePepper), HostID: uuid.NewString(), CreatedAt: now, ExpiresAt: now.Add(a.cfg.RoomTTL)}
+	room := model.Room{ID: shortID(), Name: in.Name, ActiveName: strings.ToLower(in.Name), InviteHash: security.HashInvite(invite, a.cfg.InvitePepper), HostID: uuid.NewString(), CreatedAt: now, ExpiresAt: now.Add(a.cfg.RoomTTL)}
 	if _, err = a.rooms.InsertOne(c, room); err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			problem(c, 409, "Room name already live", "Choose another name or wait until the existing room ends.")
+			return
+		}
 		problem(c, 500, "Unable to create room", "")
 		return
 	}
@@ -224,7 +229,7 @@ func (a *App) endRoom(c *gin.Context) {
 		return
 	}
 	now := time.Now().UTC()
-	_, err = a.rooms.UpdateByID(c, room.ID, bson.M{"$set": bson.M{"endedAt": now}})
+	_, err = a.rooms.UpdateByID(c, room.ID, bson.M{"$set": bson.M{"endedAt": now}, "$unset": bson.M{"activeName": "", "presenterId": ""}})
 	if err != nil {
 		problem(c, 500, "Update failed", "")
 		return
