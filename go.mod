@@ -1,4 +1,4 @@
-module github.com/funwithvid/funwithvid
+module github.com/MCDhanush/syncora
 
 go 1.23.0
 

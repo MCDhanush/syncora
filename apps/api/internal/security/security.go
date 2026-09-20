@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/funwithvid/funwithvid/apps/api/internal/model"
+	"github.com/MCDhanush/syncora/apps/api/internal/model"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -29,7 +29,7 @@ func EqualHash(a, b string) bool { return hmac.Equal([]byte(a), []byte(b)) }
 
 func SignSession(secret string, c model.Claims, ttl time.Duration) (string, error) {
 	now := time.Now()
-	claims := jwt.MapClaims{"roomId": c.RoomID, "participantId": c.ParticipantID, "displayName": c.DisplayName, "role": c.Role, "iat": now.Unix(), "exp": now.Add(ttl).Unix(), "iss": "funwithvid"}
+	claims := jwt.MapClaims{"roomId": c.RoomID, "participantId": c.ParticipantID, "displayName": c.DisplayName, "role": c.Role, "iat": now.Unix(), "exp": now.Add(ttl).Unix(), "iss": "syncora"}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 }
 
@@ -39,7 +39,7 @@ func ParseSession(secret, raw string) (model.Claims, error) {
 			return nil, fmt.Errorf("unexpected signing method")
 		}
 		return []byte(secret), nil
-	}, jwt.WithIssuer("funwithvid"))
+	}, jwt.WithIssuer("syncora"))
 	if err != nil || !t.Valid {
 		return model.Claims{}, fmt.Errorf("invalid session")
 	}

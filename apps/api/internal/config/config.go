@@ -32,7 +32,7 @@ func Load() (Config, error) {
 	}
 	c := Config{
 		Port: value("API_PORT", "8080"), Environment: value("APP_ENV", "development"), WebURL: value("WEB_URL", "http://localhost:5173"),
-		MongoURI: value("MONGODB_URI", "mongodb://localhost:27017"), MongoDatabase: value("MONGODB_DATABASE", "funwithvid"),
+		MongoURI: value("MONGODB_URI", "mongodb://localhost:27017"), MongoDatabase: value("MONGODB_DATABASE", "syncora"),
 		JWTSecret: os.Getenv("JWT_SECRET"), InvitePepper: os.Getenv("INVITE_PEPPER"),
 		LiveKitURL: value("LIVEKIT_URL", "ws://localhost:7880"), LiveKitAPIKey: os.Getenv("LIVEKIT_API_KEY"), LiveKitAPISecret: os.Getenv("LIVEKIT_API_SECRET"),
 		MQTTWebSocketURL: value("MQTT_WEBSOCKET_URL", "ws://localhost:8000/mqtt"), MQTTUsername: os.Getenv("MQTT_USERNAME"), MQTTPassword: os.Getenv("MQTT_PASSWORD"),

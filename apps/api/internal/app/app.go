@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/funwithvid/funwithvid/apps/api/internal/config"
-	"github.com/funwithvid/funwithvid/apps/api/internal/model"
-	"github.com/funwithvid/funwithvid/apps/api/internal/security"
+	"github.com/MCDhanush/syncora/apps/api/internal/config"
+	"github.com/MCDhanush/syncora/apps/api/internal/model"
+	"github.com/MCDhanush/syncora/apps/api/internal/security"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"

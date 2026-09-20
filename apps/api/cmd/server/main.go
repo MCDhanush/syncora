@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/funwithvid/funwithvid/apps/api/internal/app"
-	"github.com/funwithvid/funwithvid/apps/api/internal/config"
+	"github.com/MCDhanush/syncora/apps/api/internal/app"
+	"github.com/MCDhanush/syncora/apps/api/internal/config"
 )
 
 func main() {
