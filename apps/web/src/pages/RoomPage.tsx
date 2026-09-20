@@ -63,13 +63,16 @@ function Room({ session }: { session: Session }) {
     const stopMedia = () => {
       void localParticipant.setMicrophoneEnabled(false)
       void localParticipant.setScreenShareEnabled(false)
-      if (localParticipant.isScreenShareEnabled) void api.releasePresenter(session)
+      if (session.participant.role === 'host') {
+        publishEvent({ type: 'room.ended' })
+        void api.end(session, true)
+      } else if (localParticipant.isScreenShareEnabled) void api.releasePresenter(session)
       void liveKitRoom.disconnect(true)
     }
     window.addEventListener('pagehide', stopMedia)
     window.addEventListener('beforeunload', stopMedia)
     return () => { window.removeEventListener('pagehide', stopMedia); window.removeEventListener('beforeunload', stopMedia) }
-  }, [liveKitRoom, localParticipant, session])
+  }, [liveKitRoom, localParticipant, publishEvent, session])
 
   useEffect(() => {
     if (!lastEvent) return

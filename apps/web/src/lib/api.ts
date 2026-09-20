@@ -17,7 +17,7 @@ export const api = {
   joinRoom: (roomId: string, displayName: string, inviteToken: string) => request<Session>(`/rooms/${roomId}/join`, { method: 'POST', body: JSON.stringify({ displayName, inviteToken }) }),
   heartbeat: (session: Session) => request<void>(`/rooms/${session.room.id}/heartbeat`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
   lock: (session: Session, locked: boolean) => request<{ locked: boolean }>(`/rooms/${session.room.id}/lock`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` }, body: JSON.stringify({ locked }) }),
-  end: (session: Session) => request<void>(`/rooms/${session.room.id}/end`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
+  end: (session: Session, keepalive = false) => request<void>(`/rooms/${session.room.id}/end`, { method: 'POST', keepalive, headers: { Authorization: `Bearer ${session.sessionToken}` } }),
   claimPresenter: (session: Session) => request<{ presenterId: string }>(`/rooms/${session.room.id}/presenter/claim`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
   releasePresenter: (session: Session) => request<void>(`/rooms/${session.room.id}/presenter/release`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
   removeParticipant: (session: Session, participantId: string) => request<void>(`/rooms/${session.room.id}/participants/${participantId}/remove`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
