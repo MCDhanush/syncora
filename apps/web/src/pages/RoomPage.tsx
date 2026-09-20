@@ -39,6 +39,7 @@ function Room({ session }: { session: Session }) {
   const [controlsVisible, setControlsVisible] = useState(true)
   const [mobileMenu, setMobileMenu] = useState(false)
   const [landscapeLocked, setLandscapeLocked] = useState(false)
+  const [fillScreen, setFillScreen] = useState(false)
   const [sharing, setSharing] = useState(false)
   const canShareScreen = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
   const { localParticipant } = useLocalParticipant()
@@ -111,9 +112,9 @@ function Room({ session }: { session: Session }) {
     </header>
     <div className="room-grid">
       <section className={`stage ${controlsVisible ? 'controls-visible' : ''}`} onPointerDown={() => { if (fullscreen) { setControlsVisible(value => !value); setMobileMenu(false) } }}>
-        <ScreenStage quality={quality} />
+        <ScreenStage quality={quality} fillScreen={fillScreen} />
         <button className="fullscreen-more" aria-label="Show fullscreen controls" onPointerDown={event => event.stopPropagation()} onClick={() => { setControlsVisible(true); setMobileMenu(value => !value) }}><MoreVertical /></button>
-        {mobileMenu && <div className="fullscreen-menu" onPointerDown={event => event.stopPropagation()}><span>View only</span><TrackToggle source={Track.Source.Microphone}>Microphone</TrackToggle><button onClick={toggleOrientation}><RotateCw />{landscapeLocked ? 'Unlock rotation' : 'Rotate screen'}</button><button onClick={toggleFullscreen}><Shrink />Exit fullscreen</button></div>}
+        {mobileMenu && <div className="fullscreen-menu" onPointerDown={event => event.stopPropagation()}><span>View only</span><TrackToggle source={Track.Source.Microphone}>Microphone</TrackToggle><button onClick={() => setFillScreen(value => !value)}><Expand />{fillScreen ? 'Fit entire video' : 'Fill screen'}</button><button onClick={toggleOrientation}><RotateCw />{landscapeLocked ? 'Unlock rotation' : 'Rotate screen'}</button><button onClick={toggleFullscreen}><Shrink />Exit fullscreen</button></div>}
         <div className="controls">
           <TrackToggle source={Track.Source.Microphone}>Mic</TrackToggle>
           <button onClick={toggleShare} disabled={!canShareScreen} title={canShareScreen ? 'Share a browser tab, window, or screen' : 'Presenting requires a desktop browser'}><MonitorUp />{sharing ? 'Stop sharing' : canShareScreen ? 'Share screen' : 'View only'}</button>
@@ -137,10 +138,10 @@ function MediaAudio({ sharedVolume }: { sharedVolume: number }) {
   return <>{tracks.map(track => <AudioTrack key={`${track.participant.identity}-${track.source}`} trackRef={track} volume={track.source === Track.Source.ScreenShareAudio ? sharedVolume : 1} />)}</>
 }
 
-function ScreenStage({ quality }: { quality: VideoQuality }) {
+function ScreenStage({ quality, fillScreen }: { quality: VideoQuality; fillScreen: boolean }) {
   const tracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: true })
   useEffect(() => { for (const track of tracks) if (track.publication instanceof RemoteTrackPublication) track.publication.setVideoQuality(quality) }, [quality, tracks])
   if (!tracks.length) return <div className="waiting"><div className="screen-icon"><MonitorUp /></div><h2>Nothing is being shared</h2><p>Use <b>Share screen</b> below to start the watch party.</p><small>For the best audio, share a browser tab and enable “Share tab audio”.</small></div>
   if (tracks[0].participant.isLocal) return <div className="waiting presenter-placeholder"><div className="screen-icon"><MonitorUp /></div><h2>You’re sharing your screen</h2><p>Your local preview is hidden to prevent the mirror effect.</p><small>Viewers can still see the shared content.</small></div>
-  return <div className="shared-screen"><VideoTrack trackRef={tracks[0]} /><div className="presenting">{tracks[0].participant.name} is presenting</div></div>
+  return <div className={`shared-screen ${fillScreen ? 'fill-mode' : ''}`}><VideoTrack trackRef={tracks[0]} /><div className="presenting">{tracks[0].participant.name} is presenting</div></div>
 }
