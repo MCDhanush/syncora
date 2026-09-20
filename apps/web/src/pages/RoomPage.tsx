@@ -130,7 +130,7 @@ function Room({ session }: { session: Session }) {
   return <main className="room-shell">
     <MediaAudio sharedVolume={volume} />
     <header className="room-header">
-      <div><a className="brand compact" href="/"><span className="brand-mark">S</span> Syncora</a><span className="divider" /><strong>{session.room.name}</strong></div>
+      <div><a className="brand compact" href="/"><img className="brand-logo" src="/syncora-logo.svg" alt="" /> Syncora</a><span className="divider" /><strong>{session.room.name}</strong></div>
       <div className="header-actions"><span className="live"><i /> LIVE</span><button className="icon-text" onClick={() => navigator.clipboard.writeText(inviteUrl)}><Copy size={16} /> Invite</button><button className="mobile-panel" onClick={() => setMobileOpen(true)}><MessageSquare size={19} /></button></div>
     </header>
     <div className="room-grid">
