@@ -1,0 +1,9 @@
+.env
+apps/web/.env
+node_modules/
+apps/web/node_modules/
+apps/web/dist/
+bin/
+coverage/
+*.log
+.DS_Store
