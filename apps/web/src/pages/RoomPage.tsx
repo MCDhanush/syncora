@@ -1,33 +1,120 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { LiveKitRoom, RoomAudioRenderer, StartAudio, TrackToggle, useParticipants, useTracks, VideoTrack } from '@livekit/components-react'
-import { Track } from 'livekit-client'
-import { Copy, DoorOpen, Lock, MessageSquare, MonitorUp, Send, Unlock, X } from 'lucide-react'
+import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, useParticipants, useTracks, VideoTrack } from '@livekit/components-react'
+import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client'
+import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, getSession } from '../lib/api'
 import type { Session } from '../lib/types'
 import { useRoomMqtt } from '../lib/useRoomMqtt'
 
 export function RoomPage() {
-  const { roomId = '' } = useParams(); const session = useMemo(() => getSession(roomId), [roomId])
-  if (!session) return <Navigate to="/" replace />
-  return <LiveKitRoom serverUrl={session.livekit.url} token={session.livekit.token} connect audio={false} video={false} data-lk-theme="default"><Room session={session} /><RoomAudioRenderer /><StartAudio label="Enable room audio" /></LiveKitRoom>
+  const { roomId = '' } = useParams()
+  const session = useMemo(() => getSession(roomId), [roomId])
+  const [media, setMedia] = useState(session?.livekit)
+  const [connectionKey, setConnectionKey] = useState(0)
+  if (!session || !media) return <Navigate to="/" replace />
+
+  async function reconnect() {
+    if (!session) return
+    try { setMedia(await api.liveKitToken(session)); setConnectionKey(value => value + 1) }
+    catch { sessionStorage.removeItem(`session:${session.room.id}`); location.assign('/') }
+  }
+
+  return <LiveKitRoom key={connectionKey} serverUrl={media.url} token={media.token} connect audio={false} video={false} onDisconnected={reconnect} data-lk-theme="default">
+    <Room session={session} />
+    <StartAudio label="Enable room audio" />
+  </LiveKitRoom>
 }
 
 function Room({ session }: { session: Session }) {
-  const navigate = useNavigate(); const [panel, setPanel] = useState<'chat' | 'people'>('chat'); const [mobileOpen, setMobileOpen] = useState(false); const [locked, setLocked] = useState(session.room.locked)
-  const { messages, connected, send } = useRoomMqtt(session); const [draft, setDraft] = useState(''); const participants = useParticipants()
+  const navigate = useNavigate()
+  const [panel, setPanel] = useState<'chat' | 'people'>('chat')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [locked, setLocked] = useState(session.room.locked)
+  const [draft, setDraft] = useState('')
+  const [volume, setVolume] = useState(1)
+  const [quality, setQuality] = useState(VideoQuality.HIGH)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const { localParticipant } = useLocalParticipant()
+  const participants = useParticipants()
+  const { messages, connected, send, publishEvent, lastEvent } = useRoomMqtt(session)
   const inviteUrl = `${location.origin}/join/${session.room.id}?invite=${encodeURIComponent(session.inviteToken)}`
-  useEffect(() => { const beat = () => api.heartbeat(session).catch(() => { sessionStorage.removeItem(`session:${session.room.id}`); navigate('/') }); const id = setInterval(beat, 30000); return () => clearInterval(id) }, [navigate, session])
-  async function submit(e: FormEvent) { e.preventDefault(); if (send(draft)) setDraft('') }
-  async function toggleLock() { try { const r = await api.lock(session, !locked); setLocked(r.locked) } catch (e) { alert(e instanceof Error ? e.message : 'Failed') } }
-  async function end() { if (confirm('End this room for everyone?')) { await api.end(session); sessionStorage.removeItem(`session:${session.room.id}`); navigate('/') } }
+
+  const leave = useCallback((message?: string) => {
+    sessionStorage.removeItem(`session:${session.room.id}`)
+    if (message) alert(message)
+    navigate('/')
+  }, [navigate, session.room.id])
+
+  useEffect(() => {
+    const beat = () => api.heartbeat(session).catch(error => leave(error instanceof Error ? error.message : 'Room closed'))
+    beat(); const id = setInterval(beat, 15000); return () => clearInterval(id)
+  }, [leave, session])
+
+  useEffect(() => {
+    if (!lastEvent) return
+    if (lastEvent.type === 'room.ended') leave('The host ended the room.')
+    if (lastEvent.type === 'participant.removed' && lastEvent.participantId === session.participant.id) leave('The host removed you from the room.')
+  }, [lastEvent, leave, session.participant.id])
+
+  useEffect(() => {
+    const listener = () => setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', listener); return () => document.removeEventListener('fullscreenchange', listener)
+  }, [])
+
+  async function submit(event: FormEvent) { event.preventDefault(); if (send(draft)) setDraft('') }
+  async function toggleLock() { try { const result = await api.lock(session, !locked); setLocked(result.locked) } catch (error) { alert(error instanceof Error ? error.message : 'Failed') } }
+  async function toggleShare() {
+    try {
+      if (sharing) {
+        await localParticipant.setScreenShareEnabled(false); await api.releasePresenter(session)
+        publishEvent({ type: 'presenter.changed' }); setSharing(false); return
+      }
+      await api.claimPresenter(session)
+      try { await localParticipant.setScreenShareEnabled(true, { audio: true }); setSharing(true); publishEvent({ type: 'presenter.changed', presenterId: session.participant.id }) }
+      catch (error) { await api.releasePresenter(session); throw error }
+    } catch (error) { alert(error instanceof Error ? error.message : 'Unable to share screen') }
+  }
+  async function endRoom() { if (!confirm('End this room for everyone?')) return; await api.end(session); publishEvent({ type: 'room.ended' }); leave() }
+  async function removeParticipant(participantId: string) { if (!confirm('Remove this participant?')) return; await api.removeParticipant(session, participantId); publishEvent({ type: 'participant.removed', participantId }) }
+  async function toggleFullscreen() { if (document.fullscreenElement) await document.exitFullscreen(); else await document.querySelector('.stage')?.requestFullscreen() }
+
   return <main className="room-shell">
-    <header className="room-header"><div><a className="brand compact" href="/"><span className="brand-mark">F</span> FWV</a><span className="divider" /><strong>{session.room.name}</strong></div><div className="header-actions"><span className="live"><i /> LIVE</span><button className="icon-text" onClick={() => navigator.clipboard.writeText(inviteUrl)}><Copy size={16} /> Invite</button><button className="mobile-panel" onClick={() => setMobileOpen(true)}><MessageSquare size={19} /></button></div></header>
-    <div className="room-grid"><section className="stage"><ScreenStage /><div className="controls"><TrackToggle source={Track.Source.Microphone}>Mic</TrackToggle><TrackToggle source={Track.Source.ScreenShare}>Share screen</TrackToggle>{session.participant.role === 'host' && <><button onClick={toggleLock}>{locked ? <Unlock /> : <Lock />}{locked ? 'Unlock' : 'Lock'}</button><button className="danger" onClick={end}><DoorOpen />End</button></>}</div></section>
-      <aside className={`side-panel ${mobileOpen ? 'open' : ''}`}><div className="panel-head"><div className="tabs"><button className={panel === 'chat' ? 'active' : ''} onClick={() => setPanel('chat')}>Chat</button><button className={panel === 'people' ? 'active' : ''} onClick={() => setPanel('people')}>People <span>{participants.length}</span></button></div><button className="close-panel" onClick={() => setMobileOpen(false)}><X /></button></div>
-        {panel === 'chat' ? <><div className="messages">{messages.length === 0 && <div className="empty"><MessageSquare /><b>No messages yet</b><p>Say hello to everyone.</p></div>}{messages.map(m => <div className="message" key={m.id}><div><b>{m.displayName}</b><time>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div><p>{m.text}</p></div>)}</div><form className="chat-form" onSubmit={submit}><div className="mqtt-state"><i className={connected ? 'online' : ''} />{connected ? 'Connected' : 'Reconnecting…'}</div><div><input value={draft} onChange={e => setDraft(e.target.value)} maxLength={1000} placeholder="Message the room" /><button disabled={!connected || !draft.trim()}><Send size={17} /></button></div></form></> : <div className="people-list">{participants.map(p => <div key={p.identity} className="person"><span>{(p.name || '?')[0].toUpperCase()}</span><div><b>{p.name || 'Guest'} {p.identity === session.participant.id && '(you)'}</b><small>{p.isMicrophoneEnabled ? 'Microphone on' : 'Muted'}</small></div></div>)}</div>}</aside></div>
+    <MediaAudio sharedVolume={volume} />
+    <header className="room-header">
+      <div><a className="brand compact" href="/"><span className="brand-mark">F</span> FWV</a><span className="divider" /><strong>{session.room.name}</strong></div>
+      <div className="header-actions"><span className="live"><i /> LIVE</span><button className="icon-text" onClick={() => navigator.clipboard.writeText(inviteUrl)}><Copy size={16} /> Invite</button><button className="mobile-panel" onClick={() => setMobileOpen(true)}><MessageSquare size={19} /></button></div>
+    </header>
+    <div className="room-grid">
+      <section className="stage">
+        <ScreenStage quality={quality} />
+        <div className="controls">
+          <TrackToggle source={Track.Source.Microphone}>Mic</TrackToggle>
+          <button onClick={toggleShare}><MonitorUp />{sharing ? 'Stop sharing' : 'Share screen'}</button>
+          <label className="volume-control" title="Shared video volume"><Volume2 /><input aria-label="Shared video volume" type="range" min="0" max="1" step="0.05" value={volume} onChange={event => setVolume(Number(event.target.value))} /></label>
+          <select aria-label="Video quality" value={quality} onChange={event => setQuality(Number(event.target.value) as VideoQuality)}><option value={VideoQuality.HIGH}>1080p</option><option value={VideoQuality.MEDIUM}>720p</option><option value={VideoQuality.LOW}>Low data</option></select>
+          <button onClick={toggleFullscreen}>{fullscreen ? <Shrink /> : <Expand />}{fullscreen ? 'Exit' : 'Theater'}</button>
+          {session.participant.role === 'host' && <><button onClick={toggleLock}>{locked ? <Unlock /> : <Lock />}{locked ? 'Unlock' : 'Lock'}</button><button className="danger" onClick={endRoom}><DoorOpen />End</button></>}
+        </div>
+      </section>
+      <aside className={`side-panel ${mobileOpen ? 'open' : ''}`}>
+        <div className="panel-head"><div className="tabs"><button className={panel === 'chat' ? 'active' : ''} onClick={() => setPanel('chat')}>Chat</button><button className={panel === 'people' ? 'active' : ''} onClick={() => setPanel('people')}>People <span>{participants.length}</span></button></div><button className="close-panel" onClick={() => setMobileOpen(false)}><X /></button></div>
+        {panel === 'chat' ? <><div className="messages">{messages.length === 0 && <div className="empty"><MessageSquare /><b>No messages yet</b><p>Say hello to everyone.</p></div>}{messages.map(message => <div className="message" key={message.id}><div><b>{message.displayName}</b><time>{new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div><p>{message.text}</p></div>)}</div><form className="chat-form" onSubmit={submit}><div className="mqtt-state"><i className={connected ? 'online' : ''} />{connected ? 'Connected' : 'Reconnecting…'}</div><div><input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000} placeholder="Message the room" /><button disabled={!connected || !draft.trim()}><Send size={17} /></button></div></form></> : <div className="people-list">{participants.map(participant => <div key={participant.identity} className="person"><span>{(participant.name || '?')[0].toUpperCase()}</span><div><b>{participant.name || 'Guest'} {participant.identity === session.participant.id && '(you)'}</b><small>{participant.isMicrophoneEnabled ? 'Microphone on' : 'Muted'}</small></div>{session.participant.role === 'host' && participant.identity !== session.participant.id && <button className="remove-person" title="Remove participant" onClick={() => removeParticipant(participant.identity)}><UserMinus /></button>}</div>)}</div>}
+      </aside>
+    </div>
   </main>
 }
 
-function ScreenStage() { const tracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: true }); if (!tracks.length) return <div className="waiting"><div className="screen-icon"><MonitorUp /></div><h2>Nothing is being shared</h2><p>Use <b>Share screen</b> below to start the watch party.</p><small>For the best audio, share a browser tab and enable “Share tab audio”.</small></div>; return <div className="shared-screen"><VideoTrack trackRef={tracks[0]} /><div className="presenting">{tracks[0].participant.name} is presenting</div></div> }
+function MediaAudio({ sharedVolume }: { sharedVolume: number }) {
+  const tracks = useTracks([Track.Source.Microphone, Track.Source.ScreenShareAudio], { onlySubscribed: true })
+  return <>{tracks.map(track => <AudioTrack key={`${track.participant.identity}-${track.source}`} trackRef={track} volume={track.source === Track.Source.ScreenShareAudio ? sharedVolume : 1} />)}</>
+}
+
+function ScreenStage({ quality }: { quality: VideoQuality }) {
+  const tracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: true })
+  useEffect(() => { for (const track of tracks) if (track.publication instanceof RemoteTrackPublication) track.publication.setVideoQuality(quality) }, [quality, tracks])
+  if (!tracks.length) return <div className="waiting"><div className="screen-icon"><MonitorUp /></div><h2>Nothing is being shared</h2><p>Use <b>Share screen</b> below to start the watch party.</p><small>For the best audio, share a browser tab and enable “Share tab audio”.</small></div>
+  return <div className="shared-screen"><VideoTrack trackRef={tracks[0]} /><div className="presenting">{tracks[0].participant.name} is presenting</div></div>
+}

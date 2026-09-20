@@ -1,4 +1,6 @@
-export type Room = { id: string; name: string; locked: boolean; ended: boolean; createdAt: string; expiresAt: string }
+export type Room = { id: string; name: string; locked: boolean; ended: boolean; presenterId?: string; createdAt: string; expiresAt: string }
+
+export type RoomEvent = { type: 'room.ended' | 'participant.removed' | 'presenter.changed'; participantId?: string; presenterId?: string; timestamp: string }
 export type Participant = { id: string; displayName: string; role: 'host' | 'guest' }
 export type Session = {
   room: Room

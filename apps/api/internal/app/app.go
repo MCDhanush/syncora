@@ -66,6 +66,9 @@ func (a *App) routes() *gin.Engine {
 	secured.POST("/rooms/:id/heartbeat", a.heartbeat)
 	secured.POST("/rooms/:id/lock", a.hostOnly(), a.lockRoom)
 	secured.POST("/rooms/:id/end", a.hostOnly(), a.endRoom)
+	secured.POST("/rooms/:id/presenter/claim", a.claimPresenter)
+	secured.POST("/rooms/:id/presenter/release", a.releasePresenter)
+	secured.POST("/rooms/:id/participants/:participantId/remove", a.hostOnly(), a.removeParticipant)
 	secured.POST("/rooms/:id/livekit-token", a.liveKitToken)
 	return r
 }
@@ -186,6 +189,10 @@ func (a *App) heartbeat(c *gin.Context) {
 		return
 	}
 	claims := mustClaims(c)
+	if contains(room.BlockedIDs, claims.ParticipantID) {
+		problem(c, 403, "Removed from room", "The host removed you from this room.")
+		return
+	}
 	if err := a.touchParticipant(c, claims); err != nil {
 		problem(c, 503, "Presence unavailable", "")
 		return
@@ -225,6 +232,63 @@ func (a *App) endRoom(c *gin.Context) {
 	_, _ = a.presence.DeleteMany(c, bson.M{"roomId": room.ID})
 	c.Status(204)
 }
+func (a *App) claimPresenter(c *gin.Context) {
+	room, err := a.authorizedRoom(c)
+	if err != nil {
+		return
+	}
+	claims := mustClaims(c)
+	filter := bson.M{"_id": room.ID, "$or": bson.A{bson.M{"presenterId": ""}, bson.M{"presenterId": bson.M{"$exists": false}}, bson.M{"presenterId": claims.ParticipantID}}}
+	result, err := a.rooms.UpdateOne(c, filter, bson.M{"$set": bson.M{"presenterId": claims.ParticipantID}})
+	if err != nil {
+		problem(c, 500, "Unable to start presenting", "")
+		return
+	}
+	if result.MatchedCount == 0 {
+		problem(c, 409, "Someone is already presenting", "Wait until the current presenter stops.")
+		return
+	}
+	c.JSON(200, gin.H{"presenterId": claims.ParticipantID})
+}
+func (a *App) releasePresenter(c *gin.Context) {
+	room, err := a.authorizedRoom(c)
+	if err != nil {
+		return
+	}
+	claims := mustClaims(c)
+	filter := bson.M{"_id": room.ID, "presenterId": claims.ParticipantID}
+	if claims.Role == "host" {
+		filter = bson.M{"_id": room.ID}
+	}
+	_, err = a.rooms.UpdateOne(c, filter, bson.M{"$unset": bson.M{"presenterId": ""}})
+	if err != nil {
+		problem(c, 500, "Unable to stop presenting", "")
+		return
+	}
+	c.Status(204)
+}
+func (a *App) removeParticipant(c *gin.Context) {
+	room, err := a.authorizedRoom(c)
+	if err != nil {
+		return
+	}
+	target := c.Param("participantId")
+	if target == "" || target == room.HostID {
+		problem(c, 422, "Participant cannot be removed", "")
+		return
+	}
+	update := bson.M{"$addToSet": bson.M{"blockedIds": target}}
+	if room.PresenterID == target {
+		update["$unset"] = bson.M{"presenterId": ""}
+	}
+	_, err = a.rooms.UpdateByID(c, room.ID, update)
+	if err != nil {
+		problem(c, 500, "Unable to remove participant", "")
+		return
+	}
+	_, _ = a.presence.DeleteOne(c, bson.M{"_id": room.ID + ":" + target})
+	c.Status(204)
+}
 func (a *App) liveKitToken(c *gin.Context) {
 	room, err := a.authorizedRoom(c)
 	if err != nil {
@@ -259,6 +323,9 @@ func (a *App) authorizedRoom(c *gin.Context) (model.Room, error) {
 	room, err := a.findRoom(c, claims.RoomID)
 	if err != nil {
 		problem(c, 404, "Room not found", "")
+	} else if contains(room.BlockedIDs, claims.ParticipantID) {
+		problem(c, 403, "Removed from room", "The host removed you from this room.")
+		return model.Room{}, errors.New("participant removed")
 	}
 	return room, err
 }
@@ -268,7 +335,15 @@ func (a *App) touchParticipant(ctx context.Context, c model.Claims) error {
 	return err
 }
 func publicRoom(r model.Room) gin.H {
-	return gin.H{"id": r.ID, "name": r.Name, "locked": r.Locked, "createdAt": r.CreatedAt, "expiresAt": r.ExpiresAt, "ended": r.EndedAt != nil}
+	return gin.H{"id": r.ID, "name": r.Name, "locked": r.Locked, "presenterId": r.PresenterID, "createdAt": r.CreatedAt, "expiresAt": r.ExpiresAt, "ended": r.EndedAt != nil}
+}
+func contains(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 func shortID() string { return strings.ReplaceAll(uuid.NewString(), "-", "")[:12] }
 

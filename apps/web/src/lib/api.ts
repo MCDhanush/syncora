@@ -1,6 +1,7 @@
 import type { Session } from './types'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/v1'
+const configuredURL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
+const API_URL = configuredURL.endsWith('/v1') ? configuredURL : `${configuredURL}/v1`
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
@@ -17,6 +18,10 @@ export const api = {
   heartbeat: (session: Session) => request<void>(`/rooms/${session.room.id}/heartbeat`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
   lock: (session: Session, locked: boolean) => request<{ locked: boolean }>(`/rooms/${session.room.id}/lock`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` }, body: JSON.stringify({ locked }) }),
   end: (session: Session) => request<void>(`/rooms/${session.room.id}/end`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
+  claimPresenter: (session: Session) => request<{ presenterId: string }>(`/rooms/${session.room.id}/presenter/claim`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
+  releasePresenter: (session: Session) => request<void>(`/rooms/${session.room.id}/presenter/release`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
+  removeParticipant: (session: Session, participantId: string) => request<void>(`/rooms/${session.room.id}/participants/${participantId}/remove`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
+  liveKitToken: (session: Session) => request<{ url: string; token: string }>(`/rooms/${session.room.id}/livekit-token`, { method: 'POST', headers: { Authorization: `Bearer ${session.sessionToken}` } }),
 }
 
 export const saveSession = (session: Session) => sessionStorage.setItem(`session:${session.room.id}`, JSON.stringify(session))
