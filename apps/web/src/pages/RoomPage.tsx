@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, useParticipants, useTracks, VideoTrack } from '@livekit/components-react'
+import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, useParticipants, useRoomContext, useTracks, VideoTrack } from '@livekit/components-react'
 import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client'
 import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, MoreVertical, RotateCw, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -43,6 +43,7 @@ function Room({ session }: { session: Session }) {
   const [sharing, setSharing] = useState(false)
   const canShareScreen = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
   const { localParticipant } = useLocalParticipant()
+  const liveKitRoom = useRoomContext()
   const participants = useParticipants()
   const { messages, connected, send, publishEvent, lastEvent } = useRoomMqtt(session)
   const inviteUrl = `${location.origin}/join/${session.room.id}?invite=${encodeURIComponent(session.inviteToken)}`
@@ -57,6 +58,18 @@ function Room({ session }: { session: Session }) {
     const beat = () => api.heartbeat(session).catch(error => leave(error instanceof Error ? error.message : 'Room closed'))
     beat(); const id = setInterval(beat, 15000); return () => clearInterval(id)
   }, [leave, session])
+
+  useEffect(() => {
+    const stopMedia = () => {
+      void localParticipant.setMicrophoneEnabled(false)
+      void localParticipant.setScreenShareEnabled(false)
+      if (localParticipant.isScreenShareEnabled) void api.releasePresenter(session)
+      void liveKitRoom.disconnect(true)
+    }
+    window.addEventListener('pagehide', stopMedia)
+    window.addEventListener('beforeunload', stopMedia)
+    return () => { window.removeEventListener('pagehide', stopMedia); window.removeEventListener('beforeunload', stopMedia) }
+  }, [liveKitRoom, localParticipant, session])
 
   useEffect(() => {
     if (!lastEvent) return
