@@ -102,13 +102,24 @@ func (a *App) createRoom(c *gin.Context) {
 		problem(c, 422, "Invalid names", "Names must be between 1 and 60 characters.")
 		return
 	}
+	activeName := strings.ToLower(in.Name)
+	// A browser or network crash can prevent the host's final leave request.
+	// Reclaim a name when that room's host has stopped sending heartbeats.
+	var existing model.Room
+	if err := a.rooms.FindOne(c, bson.M{"activeName": activeName}).Decode(&existing); err == nil {
+		activeHost, countErr := a.presence.CountDocuments(c, bson.M{"roomId": existing.ID, "participantId": existing.HostID, "lastSeenAt": bson.M{"$gt": time.Now().Add(-45 * time.Second)}})
+		if countErr == nil && activeHost == 0 {
+			now := time.Now().UTC()
+			_, _ = a.rooms.UpdateOne(c, bson.M{"_id": existing.ID, "activeName": activeName}, bson.M{"$set": bson.M{"endedAt": now}, "$unset": bson.M{"activeName": "", "presenterId": ""}})
+		}
+	}
 	invite, err := security.RandomToken(24)
 	if err != nil {
 		problem(c, 500, "Unable to create room", "")
 		return
 	}
 	now := time.Now().UTC()
-	room := model.Room{ID: shortID(), Name: in.Name, ActiveName: strings.ToLower(in.Name), InviteHash: security.HashInvite(invite, a.cfg.InvitePepper), HostID: uuid.NewString(), CreatedAt: now, ExpiresAt: now.Add(a.cfg.RoomTTL)}
+	room := model.Room{ID: shortID(), Name: in.Name, ActiveName: activeName, InviteHash: security.HashInvite(invite, a.cfg.InvitePepper), HostID: uuid.NewString(), CreatedAt: now, ExpiresAt: now.Add(a.cfg.RoomTTL)}
 	if _, err = a.rooms.InsertOne(c, room); err != nil {
 		if mongo.IsDuplicateKeyError(err) {
 			problem(c, 409, "Room name already live", "Choose another name or wait until the existing room ends.")

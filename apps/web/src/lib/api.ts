@@ -4,7 +4,8 @@ const configuredURL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').
 const API_URL = configuredURL.endsWith('/v1') ? configuredURL : `${configuredURL}/v1`
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); this.name = 'ApiError' }
+  status: number
+  constructor(message: string, status: number) { super(message); this.name = 'ApiError'; this.status = status }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
