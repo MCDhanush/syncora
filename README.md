@@ -1,4 +1,4 @@
-# Frame — watch together
+# FWV — watch together
 
 A responsive black-and-white watch room for private screen sharing, voice, and MQTT chat.
 
