@@ -4,7 +4,7 @@ import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, 
 import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client'
 import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, MoreVertical, RotateCw, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { api, getSession } from '../lib/api'
+import { ApiError, api, getSession } from '../lib/api'
 import type { Session } from '../lib/types'
 import { useRoomMqtt } from '../lib/useRoomMqtt'
 
@@ -55,7 +55,12 @@ function Room({ session }: { session: Session }) {
   }, [navigate, session.room.id])
 
   useEffect(() => {
-    const beat = () => api.heartbeat(session).catch(error => leave(error instanceof Error ? error.message : 'Room closed'))
+    let transientFailures = 0
+    const beat = () => api.heartbeat(session).then(() => { transientFailures = 0 }).catch(error => {
+      if (error instanceof ApiError && [401, 403, 404, 410].includes(error.status)) { leave(error.message); return }
+      transientFailures += 1
+      if (transientFailures >= 4) leave('Connection to the room was lost. Please join again.')
+    })
     beat(); const id = setInterval(beat, 15000); return () => clearInterval(id)
   }, [leave, session])
 
@@ -63,10 +68,7 @@ function Room({ session }: { session: Session }) {
     const stopMedia = () => {
       void localParticipant.setMicrophoneEnabled(false)
       void localParticipant.setScreenShareEnabled(false)
-      if (session.participant.role === 'host') {
-        publishEvent({ type: 'room.ended' })
-        void api.end(session, true)
-      } else if (localParticipant.isScreenShareEnabled) void api.releasePresenter(session)
+      if (localParticipant.isScreenShareEnabled) void api.releasePresenter(session)
       void liveKitRoom.disconnect(true)
     }
     window.addEventListener('pagehide', stopMedia)
