@@ -70,9 +70,15 @@ function Room({ session }: { session: Session }) {
       void liveKitRoom.disconnect(true)
     }
     window.addEventListener('pagehide', stopMedia)
-    window.addEventListener('beforeunload', stopMedia)
-    return () => { window.removeEventListener('pagehide', stopMedia); window.removeEventListener('beforeunload', stopMedia) }
+    return () => { window.removeEventListener('pagehide', stopMedia) }
   }, [liveKitRoom, localParticipant, publishEvent, session])
+
+  useEffect(() => {
+    if (session.participant.role !== 'host') return
+    const confirmHostExit = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', confirmHostExit)
+    return () => window.removeEventListener('beforeunload', confirmHostExit)
+  }, [session.participant.role])
 
   useEffect(() => {
     if (!lastEvent) return
