@@ -37,6 +37,7 @@ function Room({ session }: { session: Session }) {
   const [quality, setQuality] = useState(VideoQuality.HIGH)
   const [fullscreen, setFullscreen] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const canShareScreen = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
   const { localParticipant } = useLocalParticipant()
   const participants = useParticipants()
   const { messages, connected, send, publishEvent, lastEvent } = useRoomMqtt(session)
@@ -67,6 +68,7 @@ function Room({ session }: { session: Session }) {
   async function submit(event: FormEvent) { event.preventDefault(); if (send(draft)) setDraft('') }
   async function toggleLock() { try { const result = await api.lock(session, !locked); setLocked(result.locked) } catch (error) { alert(error instanceof Error ? error.message : 'Failed') } }
   async function toggleShare() {
+    if (!canShareScreen) { alert('Screen sharing is not supported by this mobile browser. You can still watch, talk, and chat. Use a desktop browser to present.'); return }
     try {
       if (sharing) {
         await localParticipant.setScreenShareEnabled(false); await api.releasePresenter(session)
@@ -92,7 +94,8 @@ function Room({ session }: { session: Session }) {
         <ScreenStage quality={quality} />
         <div className="controls">
           <TrackToggle source={Track.Source.Microphone}>Mic</TrackToggle>
-          <button onClick={toggleShare}><MonitorUp />{sharing ? 'Stop sharing' : 'Share screen'}</button>
+          <button onClick={toggleShare} disabled={!canShareScreen} title={canShareScreen ? 'Share a browser tab, window, or screen' : 'Presenting requires a desktop browser'}><MonitorUp />{sharing ? 'Stop sharing' : canShareScreen ? 'Share screen' : 'View only'}</button>
+          {!canShareScreen && <span className="mobile-view-note">Present from desktop</span>}
           <label className="volume-control" title="Shared video volume"><Volume2 /><input aria-label="Shared video volume" type="range" min="0" max="1" step="0.05" value={volume} onChange={event => setVolume(Number(event.target.value))} /></label>
           <select aria-label="Video quality" value={quality} onChange={event => setQuality(Number(event.target.value) as VideoQuality)}><option value={VideoQuality.HIGH}>1080p</option><option value={VideoQuality.MEDIUM}>720p</option><option value={VideoQuality.LOW}>Low data</option></select>
           <button onClick={toggleFullscreen}>{fullscreen ? <Shrink /> : <Expand />}{fullscreen ? 'Exit' : 'Theater'}</button>
