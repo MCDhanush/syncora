@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, useParticipants, useRoomContext, useTracks, VideoTrack } from '@livekit/components-react'
-import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client'
+import { RemoteTrackPublication, ScreenSharePresets, Track, VideoQuality } from 'livekit-client'
+import type { RoomOptions } from 'livekit-client'
 import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, MoreVertical, RotateCw, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api, getSession } from '../lib/api'
 import type { Session } from '../lib/types'
 import { useRoomMqtt } from '../lib/useRoomMqtt'
+
+const optimizedRoomOptions: RoomOptions = {
+  adaptiveStream: true,
+  dynacast: true,
+  publishDefaults: {
+    simulcast: true,
+    videoCodec: 'vp8',
+    screenShareEncoding: ScreenSharePresets.h720fps30.encoding,
+  },
+}
 
 export function RoomPage() {
   const { roomId = '' } = useParams()
@@ -21,7 +32,7 @@ export function RoomPage() {
     catch { sessionStorage.removeItem(`session:${session.room.id}`); location.assign('/') }
   }
 
-  return <LiveKitRoom key={connectionKey} serverUrl={media.url} token={media.token} connect audio={false} video={false} onDisconnected={reconnect} data-lk-theme="default">
+  return <LiveKitRoom key={connectionKey} serverUrl={media.url} token={media.token} connect audio={false} video={false} options={optimizedRoomOptions} onDisconnected={reconnect} data-lk-theme="default">
     <Room session={session} />
     <StartAudio label="Enable room audio" />
   </LiveKitRoom>
@@ -34,7 +45,7 @@ function Room({ session }: { session: Session }) {
   const [locked, setLocked] = useState(session.room.locked)
   const [draft, setDraft] = useState('')
   const [volume, setVolume] = useState(1)
-  const [quality, setQuality] = useState(VideoQuality.MEDIUM)
+  const [quality, setQuality] = useState(VideoQuality.HIGH)
   const [fullscreen, setFullscreen] = useState(false)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [mobileMenu, setMobileMenu] = useState(false)
@@ -111,7 +122,17 @@ function Room({ session }: { session: Session }) {
         publishEvent({ type: 'presenter.changed' }); setSharing(false); return
       }
       await api.claimPresenter(session)
-      try { await localParticipant.setScreenShareEnabled(true, { audio: true }); setSharing(true); publishEvent({ type: 'presenter.changed', presenterId: session.participant.id }) }
+      try {
+        await localParticipant.setScreenShareEnabled(true, {
+          audio: true,
+          resolution: ScreenSharePresets.h720fps30.resolution,
+          contentHint: 'motion',
+          selfBrowserSurface: 'exclude',
+          surfaceSwitching: 'include',
+          systemAudio: 'include',
+        })
+        setSharing(true); publishEvent({ type: 'presenter.changed', presenterId: session.participant.id })
+      }
       catch (error) { await api.releasePresenter(session); throw error }
     } catch (error) { alert(error instanceof Error ? error.message : 'Unable to share screen') }
   }
@@ -143,7 +164,7 @@ function Room({ session }: { session: Session }) {
           <button onClick={toggleShare} disabled={!canShareScreen} title={canShareScreen ? 'Share a browser tab, window, or screen' : 'Presenting requires a desktop browser'}><MonitorUp />{sharing ? 'Stop sharing' : canShareScreen ? 'Share screen' : 'View only'}</button>
           {!canShareScreen && <span className="mobile-view-note">Present from desktop</span>}
           <label className="volume-control" title="Shared video volume"><Volume2 /><input aria-label="Shared video volume" type="range" min="0" max="1" step="0.05" value={volume} onChange={event => setVolume(Number(event.target.value))} /></label>
-          <select aria-label="Video quality" value={quality} onChange={event => setQuality(Number(event.target.value) as VideoQuality)}><option value={VideoQuality.MEDIUM}>720p</option><option value={VideoQuality.LOW}>Low data</option></select>
+          <select aria-label="Video quality" value={quality} onChange={event => setQuality(Number(event.target.value) as VideoQuality)}><option value={VideoQuality.HIGH}>720p smooth</option><option value={VideoQuality.LOW}>Low data</option></select>
           <button onClick={toggleFullscreen}>{fullscreen ? <Shrink /> : <Expand />}{fullscreen ? 'Exit' : 'Theater'}</button>
           {session.participant.role === 'host' && <><button onClick={toggleLock}>{locked ? <Unlock /> : <Lock />}{locked ? 'Unlock' : 'Lock'}</button><button className="danger" onClick={endRoom}><DoorOpen />End</button></>}
         </div>
