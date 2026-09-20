@@ -6,4 +6,5 @@ apps/web/dist/
 bin/
 coverage/
 *.log
+*.exe
 .DS_Store
