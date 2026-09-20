@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AudioTrack, LiveKitRoom, StartAudio, TrackToggle, useLocalParticipant, useParticipants, useTracks, VideoTrack } from '@livekit/components-react'
 import { RemoteTrackPublication, Track, VideoQuality } from 'livekit-client'
-import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, MoreVertical, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
+import { Copy, DoorOpen, Expand, Lock, MessageSquare, MonitorUp, MoreVertical, RotateCw, Send, Shrink, Unlock, UserMinus, Volume2, X } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api, getSession } from '../lib/api'
 import type { Session } from '../lib/types'
@@ -38,6 +38,7 @@ function Room({ session }: { session: Session }) {
   const [fullscreen, setFullscreen] = useState(false)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [landscapeLocked, setLandscapeLocked] = useState(false)
   const [sharing, setSharing] = useState(false)
   const canShareScreen = typeof navigator.mediaDevices?.getDisplayMedia === 'function'
   const { localParticipant } = useLocalParticipant()
@@ -63,7 +64,10 @@ function Room({ session }: { session: Session }) {
   }, [lastEvent, leave, session.participant.id])
 
   useEffect(() => {
-    const listener = () => setFullscreen(Boolean(document.fullscreenElement))
+    const listener = () => {
+      const active = Boolean(document.fullscreenElement); setFullscreen(active)
+      if (!active) { (screen.orientation as ScreenOrientation & { unlock?: () => void }).unlock?.(); setLandscapeLocked(false); setMobileMenu(false); setControlsVisible(true) }
+    }
     document.addEventListener('fullscreenchange', listener); return () => document.removeEventListener('fullscreenchange', listener)
   }, [])
 
@@ -90,6 +94,14 @@ function Room({ session }: { session: Session }) {
   async function endRoom() { if (!confirm('End this room for everyone?')) return; await api.end(session); publishEvent({ type: 'room.ended' }); leave() }
   async function removeParticipant(participantId: string) { if (!confirm('Remove this participant?')) return; await api.removeParticipant(session, participantId); publishEvent({ type: 'participant.removed', participantId }) }
   async function toggleFullscreen() { if (document.fullscreenElement) await document.exitFullscreen(); else await document.querySelector('.stage')?.requestFullscreen() }
+  async function toggleOrientation() {
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (value: 'landscape') => Promise<void>; unlock?: () => void }
+    if (!orientation?.lock) { alert('Automatic screen rotation is not supported by this browser. Rotate your phone manually.'); return }
+    try {
+      if (landscapeLocked) { orientation.unlock?.(); setLandscapeLocked(false) }
+      else { await orientation.lock('landscape'); setLandscapeLocked(true) }
+    } catch { alert('Allow fullscreen and enable auto-rotate on your phone, then try again.') }
+  }
 
   return <main className="room-shell">
     <MediaAudio sharedVolume={volume} />
@@ -101,7 +113,7 @@ function Room({ session }: { session: Session }) {
       <section className={`stage ${controlsVisible ? 'controls-visible' : ''}`} onPointerDown={() => { if (fullscreen) { setControlsVisible(value => !value); setMobileMenu(false) } }}>
         <ScreenStage quality={quality} />
         <button className="fullscreen-more" aria-label="Show fullscreen controls" onPointerDown={event => event.stopPropagation()} onClick={() => { setControlsVisible(true); setMobileMenu(value => !value) }}><MoreVertical /></button>
-        {mobileMenu && <div className="fullscreen-menu" onPointerDown={event => event.stopPropagation()}><span>View only</span><TrackToggle source={Track.Source.Microphone}>Microphone</TrackToggle><button onClick={toggleFullscreen}><Shrink />Exit fullscreen</button></div>}
+        {mobileMenu && <div className="fullscreen-menu" onPointerDown={event => event.stopPropagation()}><span>View only</span><TrackToggle source={Track.Source.Microphone}>Microphone</TrackToggle><button onClick={toggleOrientation}><RotateCw />{landscapeLocked ? 'Unlock rotation' : 'Rotate screen'}</button><button onClick={toggleFullscreen}><Shrink />Exit fullscreen</button></div>}
         <div className="controls">
           <TrackToggle source={Track.Source.Microphone}>Mic</TrackToggle>
           <button onClick={toggleShare} disabled={!canShareScreen} title={canShareScreen ? 'Share a browser tab, window, or screen' : 'Presenting requires a desktop browser'}><MonitorUp />{sharing ? 'Stop sharing' : canShareScreen ? 'Share screen' : 'View only'}</button>
